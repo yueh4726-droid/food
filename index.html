@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="今日菜單">
+<meta name="theme-color" content="#fffbf5">
+<title>今日菜單生成器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --warm-bg: #fffbf5;
+    --warm-card: #ffffff;
+    --warm-border: #e8ddd0;
+    --warm-accent: #c97c3a;
+    --warm-accent2: #5a8a5a;
+    --warm-accent3: #3a6ea8;
+    --text-primary: #2d2016;
+    --text-secondary: #6b5b4e;
+    --text-muted: #a09080;
+  }
+  html, body {
+    background: var(--warm-bg);
+    font-family: 'Noto Sans TC', sans-serif;
+    color: var(--text-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100vh;
+    padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,20px) env(safe-area-inset-left,0);
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(201,124,58,0.06) 0%, transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(90,138,90,0.06) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 0 16px 48px;
+  }
+  .header {
+    text-align: center;
+    padding: 36px 0 22px;
+  }
+  .header-icon {
+    font-size: 52px;
+    display: block;
+    margin-bottom: 10px;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0); }
+    50%      { transform: translateY(-6px); }
+  }
+  .header h1 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    margin-bottom: 4px;
+  }
+  .header p {
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+  }
+  .season-badge {
+    display: inline-block;
+    margin-top: 8px;
+    background: #e8f5e9;
+    color: #2e7d32;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 4px 14px;
+    border-radius: 20px;
+  }
+  .btn-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 22px;
+  }
+  .gen-btn {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: #fff;
+    background: linear-gradient(135deg, #c97c3a 0%, #e0943a 100%);
+    border: none;
+    border-radius: 60px;
+    padding: 16px 48px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(201,124,58,0.35);
+    transition: transform 0.15s, box-shadow 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .gen-btn:active { transform: scale(0.95); box-shadow: 0 2px 10px rgba(201,124,58,0.2); }
+  .dice-icon { font-size: 22px; display: inline-block; }
+  .dice-icon.spin { animation: diceRoll 0.55s cubic-bezier(.36,.07,.19,.97); }
+  @keyframes diceRoll {
+    0%   { transform: rotate(0deg) scale(1); }
+    30%  { transform: rotate(120deg) scale(1.4); }
+    60%  { transform: rotate(240deg) scale(1.1); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  .empty-state {
+    text-align: center;
+    padding: 44px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state .big-icon { font-size: 60px; display: block; margin-bottom: 14px; opacity: 0.6; }
+  .empty-state p { font-size: 14px; line-height: 1.9; letter-spacing: 1px; }
+  .menu-section { display: flex; flex-direction: column; gap: 14px; }
+  .menu-card {
+    background: var(--warm-card);
+    border: 1px solid var(--warm-border);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(100,60,20,0.07);
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+    transition: opacity 0.4s cubic-bezier(.22,.68,0,1.2), transform 0.4s cubic-bezier(.22,.68,0,1.2);
+  }
+  .menu-card.visible { opacity: 1; transform: translateY(0) scale(1); }
+  .menu-card.card-main { border-left: 4px solid var(--warm-accent); }
+  .menu-card.card-veg  { border-left: 4px solid var(--warm-accent2); }
+  .menu-card.card-soup { border-left: 4px solid var(--warm-accent3); }
+  .card-top { padding: 16px 18px 12px; }
+  .card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .card-emoji { font-size: 34px; flex-shrink: 0; line-height: 1; }
+  .card-meta { flex: 1; }
+  .card-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-bottom: 5px;
+  }
+  .tag-main { background: #fff3e0; color: #8a4a00; }
+  .tag-veg  { background: #e8f5e9; color: #1b5e20; }
+  .tag-soup { background: #e3f2fd; color: #0d47a1; }
+  .season-chip {
+    font-size: 10px;
+    background: #f0faf0;
+    color: #5a8a5a;
+    border: 1px solid #c8e6c9;
+    padding: 1px 7px;
+    border-radius: 10px;
+    margin-left: 5px;
+    vertical-align: middle;
+  }
+  .card-name {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .card-short-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    margin-top: 4px;
+  }
+  .card-toggle {
+    width: 100%;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--warm-border);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--warm-accent);
+    letter-spacing: 1px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .card-veg .card-toggle  { color: var(--warm-accent2); }
+  .card-soup .card-toggle { color: var(--warm-accent3); }
+  .card-toggle .arrow { font-size: 11px; transition: transform 0.25s; color: var(--text-muted); }
+  .card-toggle.open .arrow { transform: rotate(180deg); }
+  .card-detail { display: none; padding: 14px 18px 18px; border-top: 1px dashed var(--warm-border); }
+  .card-detail.open { display: block; }
+  .detail-section { margin-bottom: 14px; }
+  .detail-section:last-child { margin-bottom: 0; }
+  .detail-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  .ingredients-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ingredient-chip {
+    background: #faf6f0;
+    border: 1px solid var(--warm-border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .steps-list { list-style: none; counter-reset: steps; }
+  .steps-list li {
+    counter-increment: steps;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.65;
+  }
+  .steps-list li:last-child { margin-bottom: 0; }
+  .steps-list li::before {
+    content: counter(steps);
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--warm-accent);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .card-soup .steps-list li::before { background: var(--warm-accent3); }
+  .card-veg  .steps-list li::before { background: var(--warm-accent2); }
+  .tip-box {
+    margin-top: 14px;
+    background: linear-gradient(135deg, #fef9f0 0%, #f5f0e8 100%);
+    border: 1px dashed #d4b896;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    text-align: center;
+    line-height: 1.6;
+    letter-spacing: 0.5px;
+    opacity: 0;
+    transition: opacity 0.5s ease 0.7s;
+  }
+  .tip-box.visible { opacity: 1; }
+  .counter {
+    text-align: center;
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+    opacity: 0;
+    transition: opacity 0.4s ease 1s;
+  }
+  .counter.visible { opacity: 1; }
+  .counter span { color: var(--warm-accent); font-weight: 700; }
+  .footer { text-align: center; margin-top: 30px; font-size: 11px; color: var(--text-muted); letter-spacing: 1px; }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --warm-bg: #1a1510;
+      --warm-card: #241e17;
+      --warm-border: #3a2e22;
+      --text-primary: #f0e8de;
+      --text-secondary: #b0a090;
+      --text-muted: #7a6a5a;
+    }
+    .tag-main { background: #3d1f00; color: #ffa040; }
+    .tag-veg  { background: #0d2610; color: #66bb6a; }
+    .tag-soup { background: #0d1f3c; color: #64b5f6; }
+    .tip-box  { background: #1f180e; border-color: #5a3e22; }
+    .ingredient-chip { background: #1f180e; }
+    .season-badge { background: #0d2610; color: #66bb6a; }
+    .season-chip  { background: #0d2610; color: #66bb6a; border-color: #1b5e20; }
+    .gen-btn { box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <span class="header-icon">🍽</span>
+    <h1>今日菜單</h1>
+    <p>三菜一湯・每天不重樣</p>
+    <span class="season-badge">🌿 四月當季食蔬</span>
+  </div>
+  <div class="btn-wrap">
+    <button class="gen-btn" id="genBtn" onclick="generate()">
+      <span class="dice-icon" id="diceIcon">🎲</span>今日出菜
+    </button>
+  </div>
+  <div id="menuArea">
+    <div class="empty-state">
+      <span class="big-icon">👨‍🍳</span>
+      <p>按下按鈕<br>讓廚師幫你決定今天吃什麼！<br><br>🌿 使用四月當季新鮮蔬菜<br>每道菜都附詳細食材與步驟</p>
+    </div>
+  </div>
+  <div class="tip-box" id="tipBox"></div>
+  <div class="counter" id="counter">今天是第 <span id="countNum">1</span> 次出菜</div>
+  <div class="footer">每次都是全新搭配 · 不含牛肉羊肉 · 四月當季食蔬</div>
+</div>
+<script>
+const mainDishes=[
+  {name:"蔥爆豬里肌",icon:"🥩",tag:"豬肉",desc:"嫩滑豬里肌搭配香蔥大火快炒，鑊氣十足，鹹香下飯。",ingredients:["豬里肌 300g","青蔥 3根","醬油 2匙","米酒 1匙","太白粉 1匙","蒜末 適量","薑片 3片","鹽、胡椒 適量"],steps:["豬里肌切薄片，加醬油、米酒、太白粉醃製15分鐘。","青蔥切段，蒜末備好。","熱鍋下油，大火爆香蒜末和薑片。","放入豬肉片大火快炒至變色，約1分鐘。","加入蔥段翻炒均勻，加鹽胡椒調味即可起鍋。"]},
+  {name:"紅燒豬五花",icon:"🍖",tag:"豬肉",desc:"醬油冰糖慢燉，色澤紅亮，入口即化，台式家常經典。",ingredients:["豬五花 500g","醬油 3匙","冰糖 1匙","米酒 2匙","蒜頭 5瓣","薑片 4片","八角 2顆","水 200ml"],steps:["五花肉切塊，冷水入鍋汆燙去血水，撈起備用。","熱鍋少油，放入冰糖小火炒至焦糖色。","放入肉塊翻炒上色，加米酒嗆鍋。","加入醬油、蒜頭、薑片、八角和水。","大火煮滾後轉小火燜煮40分鐘至肉軟入味即可。"]},
+  {name:"糖醋排骨",icon:"🍖",tag:"豬肉",desc:"酸甜醬汁裹覆酥脆骨肉，外酥裡嫩，老少咸宜。",ingredients:["豬小排 400g","白醋 3匙","番茄醬 2匙","糖 2匙","醬油 1匙","太白粉 適量","蒜末 適量","薑片 3片"],steps:["排骨洗淨，加醬油、薑片醃20分鐘後裹上太白粉。","油鍋燒熱，排骨炸至金黃後撈起備用。","另起鍋爆香蒜末，加入番茄醬炒出紅油。","加白醋、糖、少許水調成糖醋醬，煮至濃稠。","放入排骨翻炒均勻，讓醬汁均勻附著即可。"]},
+  {name:"三杯雞",icon:"🍗",tag:"雞肉",desc:"米酒醬油麻油三杯一鍋，九層塔提香，香氣逼人。",ingredients:["雞腿 2支","九層塔 一把","醬油 1/3杯","米酒 1/3杯","麻油 1/3杯","蒜頭 8瓣","薑片 5片","辣椒 1根","冰糖 1匙"],steps:["雞腿剁塊，用廚房紙巾擦乾水分。","麻油熱鍋，小火爆香薑片至微焦捲起。","加蒜頭、辣椒炒香，轉大火放入雞塊煎至金黃。","加入醬油、米酒、冰糖，大火煮滾。","轉中小火燜煮10分鐘至醬汁收乾，起鍋前加入九層塔翻炒即可。"]},
+  {name:"宮保雞丁",icon:"🌶️",tag:"雞肉",desc:"雞丁搭配花生辣椒，微辣帶甜，下飯神菜。",ingredients:["雞胸 300g","花生 50g","乾辣椒 6根","青蔥 2根","蒜末 適量","醬油 2匙","醋 1匙","糖 1匙","太白粉水 適量"],steps:["雞胸切丁，加醬油、太白粉醃10分鐘。","調宮保醬：醬油、醋、糖、太白粉水混合備用。","熱鍋下油，先炸香乾辣椒、花生後撈出備用。","爆香蒜末，大火翻炒雞丁至變色。","加入宮保醬快速翻炒，最後加入辣椒、花生、蔥段即可。"]},
+  {name:"清蒸鱸魚",icon:"🐟",tag:"魚肉",desc:"新鮮鱸魚蒸至剛熟，淋上熱油蔥絲醬油，清爽鮮甜。",ingredients:["鱸魚 1條約500g","青蔥 3根","薑片 5片","醬油膏 2匙","米酒 1匙","鹽 少許","熱油 2匙"],steps:["鱸魚洗淨，魚身兩面各劃3刀，抹少許鹽和米酒靜置10分鐘。","盤底放薑片，魚身上也放薑片和蔥段。","水滾後大火蒸8-10分鐘（依魚大小調整）。","蒸好後取出，倒掉多餘水分，鋪上新的蔥絲。","淋上醬油膏，最後澆上燒熱的油嗆出香氣即可。"]},
+  {name:"照燒雞腿",icon:"🍗",tag:"雞肉",desc:"蜂蜜醬油醃漬慢煎，外皮焦糖化，香甜入味。",ingredients:["去骨雞腿排 2片","醬油 3匙","味醂 2匙","蜂蜜 1匙","米酒 1匙","蒜末 適量","薑汁 少許"],steps:["調照燒醬：醬油、味醂、蜂蜜、米酒、薑汁混合。","雞腿排加入醬汁醃製30分鐘以上（隔夜更佳）。","平底鍋熱鍋不放油，雞皮朝下中火煎5分鐘至金黃。","翻面續煎3分鐘後，加入剩餘醬汁。","中小火讓醬汁收濃，均勻裹上雞肉即可起鍋切片。"]},
+  {name:"紅燒魚塊",icon:"🐡",tag:"魚肉",desc:"醬燒入味，魚肉鮮嫩，醬汁濃郁拌飯絕佳。",ingredients:["吳郭魚或草魚 1條","醬油 2匙","豆瓣醬 1匙","糖 1匙","米酒 1匙","蒜末 適量","薑片 4片","蔥段 3根","水 100ml"],steps:["魚清洗後切塊，用廚房紙巾擦乾，抹鹽靜置10分鐘。","熱鍋多油，魚塊煎至兩面金黃後撈出備用。","原鍋爆香蒜末、薑片，加入豆瓣醬炒出紅油。","加醬油、糖、米酒、水煮滾，放入魚塊。","中火燜煮8分鐘至湯汁收濃，加蔥段翻勻即可。"]},
+  {name:"客家小炒",icon:"🥩",tag:"豬肉",desc:"豬肉、豆乾、芹菜、辣椒同炒，鹹香有嚼勁的客家滋味。",ingredients:["豬五花薄片 200g","豆乾 4塊","芹菜 3根","辣椒 2根","蔥 2根","醬油 2匙","米酒 1匙","糖 少許"],steps:["豆乾切條，豬肉切薄片，芹菜切段，辣椒切斜片。","熱鍋下豬肉片乾炒至出油且微焦，撥至一側。","加入豆乾炒香，加醬油、米酒調味。","放入芹菜、辣椒大火翻炒1分鐘。","加糖調味，撒入蔥段翻炒均勻即可起鍋。"]},
+  {name:"蒸鱈魚",icon:"🐟",tag:"魚肉",desc:"鱈魚肉質細嫩，蒸熟後淋醬油薑絲，鮮甜無腥味。",ingredients:["鱈魚排 2片","薑絲 適量","蔥絲 適量","醬油 2匙","米酒 1匙","香油 1匙","辣椒絲 少許"],steps:["鱈魚排洗淨擦乾，加少許鹽和米酒醃5分鐘。","盤底墊薑片，魚排擺上，鋪上薑絲。","水滾後大火蒸7分鐘至熟。","取出後倒去蒸魚水，鋪上蔥絲和辣椒絲。","澆上醬油，最後淋上燒熱的香油即可。"]},
+  {name:"滑蛋豬肉",icon:"🥩",tag:"豬肉",desc:"豬肉炒嫩蛋，滑順鮮香，快速簡單的家常料理。",ingredients:["豬里肌片 200g","雞蛋 3顆","蔥花 2根","醬油 1匙","米酒 1匙","太白粉 1匙","鹽 少許","油 適量"],steps:["豬肉片加醬油、米酒、太白粉醃10分鐘。","雞蛋打散加少許鹽備用。","熱鍋下油，大火炒豬肉至變色後撥至一旁。","倒入蛋液，半熟時與豬肉一起翻炒。","加蔥花調味，蛋剛熟即刻起鍋保持嫩度。"]}
+];
+
+const vegDishes=[
+  {name:"炒茼蒿",icon:"🌿",tag:"四月當季",desc:"茼蒿清香微苦，大火快炒加蒜，清爽解膩，四月正當時。",ingredients:["茼蒿 300g","蒜末 3瓣","鹽 適量","油 1匙","雞粉 少許"],steps:["茼蒿洗淨，老梗和嫩葉分開。","熱鍋大火下油，爆香蒜末至金黃。","先放老梗炒30秒，再放嫩葉。","大火快炒1分鐘，加鹽和雞粉調味。","見葉子剛軟即刻起鍋，避免出水過多。"]},
+  {name:"蒜炒龍鬚菜",icon:"🌱",tag:"四月當季",desc:"龍鬚菜清脆爽口，四月盛產，蒜香爆炒最對味。",ingredients:["龍鬚菜 300g","蒜頭 4瓣","辣椒 1根","鹽 適量","油 1匙","米酒 少許"],steps:["龍鬚菜洗淨，較長的部分可對半切。","蒜頭切片，辣椒切斜片備用。","熱鍋大火下油，爆香蒜片和辣椒。","放入龍鬚菜大火快炒，嗆少許米酒。","加鹽調味，炒至剛熟脆嫩即可起鍋。"]},
+  {name:"清炒蘆筍",icon:"🌿",tag:"四月當季",desc:"蘆筍四月盛產，清甜多汁，簡單清炒最能體現鮮味。",ingredients:["綠蘆筍 300g","蒜末 適量","鹽 少許","橄欖油 1匙","檸檬汁 少許"],steps:["蘆筍洗淨，折去老硬的根部，切斜段。","熱水加鹽，汆燙蘆筍30秒後撈起冰鎮。","熱鍋下橄欖油，爆香蒜末。","放入蘆筍大火翻炒1分鐘。","加鹽調味，起鍋前滴少許檸檬汁提鮮即可。"]},
+  {name:"炒莧菜",icon:"🌺",tag:"四月當季",desc:"莧菜四月嫩苗最鮮甜，炒後湯汁呈漂亮紫紅色，營養豐富。",ingredients:["莧菜 300g","蒜末 4瓣","鹽 適量","油 1匙","雞粉 少許"],steps:["莧菜摘取嫩葉，洗淨瀝乾。","熱鍋大火下油，蒜末爆香。","放入莧菜大火快炒，加少許鹽。","翻炒至葉片軟化，會出現漂亮紫紅色湯汁。","加雞粉調味即可起鍋，湯汁一起盛盤。"]},
+  {name:"炒萵苣",icon:"🥬",tag:"四月當季",desc:"萵苣四月正甜，口感脆嫩，清炒保留自然鮮甜。",ingredients:["萵苣 1顆約350g","蒜末 3瓣","鹽 適量","油 1匙","白胡椒 少許"],steps:["萵苣剝葉洗淨，撕成適口大小。","熱鍋大火下油，爆香蒜末。","放入萵苣大火快炒，炒至葉片稍軟。","加鹽和白胡椒調味翻勻。","約1分鐘即可起鍋，保持脆度。"]},
+  {name:"蒜炒菠菜",icon:"🌿",tag:"四月當季",desc:"春季菠菜嫩滑，大蒜熱油快炒，清爽解膩補鐵。",ingredients:["菠菜 350g","蒜頭 5瓣","鹽 適量","油 1匙","芝麻油 少許"],steps:["菠菜洗淨，根部較厚需劃刀或對切。","蒜頭切片備用。","熱鍋大火下油，爆香蒜片至微黃。","菠菜根部先下鍋炒30秒，再放葉片。","加鹽翻炒均勻，起鍋前滴少許芝麻油提香。"]},
+  {name:"炒青花菜",icon:"🥦",tag:"四月當季",desc:"青花菜富含維生素，蒜香爆炒清脆爽口，補充每日營養。",ingredients:["青花菜 1顆約400g","蒜末 適量","鹽 適量","油 1匙","雞粉 少許","水 少許"],steps:["青花菜切成小朵，洗淨備用。","熱水汆燙青花菜1分鐘後撈起備用。","熱鍋大火下油，爆香蒜末至金黃。","放入青花菜大火翻炒，加少許水讓蒸氣均勻加熱。","加鹽和雞粉調味，翻炒均勻即可起鍋。"]},
+  {name:"涼拌小黃瓜",icon:"🥒",tag:"四月當季",desc:"四月小黃瓜清脆多汁，涼拌爽口，開胃解膩最適合。",ingredients:["小黃瓜 3根","蒜末 3瓣","辣椒 1根","醬油 1匙","醋 1匙","糖 1匙","香油 1匙","鹽 適量"],steps:["小黃瓜洗淨，用刀拍裂後切段。","加少許鹽抓勻，靜置10分鐘讓黃瓜出水。","將出的水倒掉，加入蒜末、辣椒片。","調入醬油、醋、糖、香油拌勻。","冷藏10分鐘更入味，冰涼享用最好吃。"]},
+  {name:"炒空心菜",icon:"🌿",tag:"四月當季",desc:"空心菜四月嫩脆，大火快炒加腐乳，鑊氣十足入味。",ingredients:["空心菜 350g","蒜末 4瓣","豆腐乳 1塊","辣椒 1根","鹽 適量","油 1匙"],steps:["空心菜洗淨，切成約5公分段，葉梗分開。","豆腐乳用少許水調開備用。","熱鍋大火下油，爆香蒜末和辣椒。","先放空心菜梗炒1分鐘，再加入葉片。","倒入豆腐乳醬汁大火翻炒均勻即可起鍋。"]},
+  {name:"番茄炒蛋",icon:"🍳",tag:"全年",desc:"番茄酸甜蛋香融合，台式家常必備，湯汁拌飯超好吃。",ingredients:["番茄 2顆","雞蛋 3顆","蔥花 2根","鹽 適量","糖 少許","油 適量"],steps:["番茄切塊，雞蛋打散加少許鹽備用。","熱鍋下油，蛋液炒至半熟後撥至一旁。","加少許油，放入番茄塊大火翻炒出汁。","加鹽和少許糖調整酸甜度。","放入蛋炒勻，撒蔥花即可起鍋。"]},
+  {name:"麻婆豆腐",icon:"🟫",tag:"全年",desc:"嫩豆腐浸在麻辣醬汁，香辣滑嫩，最下飯的家常菜之一。",ingredients:["嫩豆腐 1盒","豬絞肉 100g","豆瓣醬 1匙","花椒粉 少許","蒜末 適量","薑末 適量","醬油 1匙","糖 少許","太白粉水 適量","蔥花 適量"],steps:["豆腐切小塊，熱水加鹽汆燙後撈起備用。","熱鍋下油，爆香蒜末薑末，炒香絞肉。","加入豆瓣醬炒出紅油，加醬油和少許糖。","加水150ml煮滾，放入豆腐輕推勿翻炒。","中火燜3分鐘後勾薄芡，撒上花椒粉和蔥花即可。"]}
+];
+
+const soups=[
+  {name:"番茄蛋花湯",icon:"🍲",desc:"番茄酸甜蛋花滑嫩，色澤鮮豔，暖胃清爽的快速家常湯。",ingredients:["番茄 2顆","雞蛋 2顆","蔥花 適量","鹽 適量","雞粉 少許","水 800ml","香油 少許"],steps:["番茄切塊，雞蛋打散備用。","鍋中加水煮滾，放入番茄塊中火煮5分鐘。","轉小火，緩慢倒入蛋液並同時用筷子畫圈攪動。","加鹽和雞粉調味。","起鍋前撒蔥花，滴少許香油即可。"]},
+  {name:"苦瓜排骨湯",icon:"🫕",desc:"苦瓜去火清熱，豬骨熬出濃郁底味，四月天喝最舒爽。",ingredients:["豬小排 400g","苦瓜 1條","薑片 5片","鹽 適量","米酒 1匙","水 1200ml"],steps:["排骨冷水入鍋汆燙，煮滾後撈出洗淨備用。","苦瓜對切去籽，切成約3公分塊狀。","鍋中放水、排骨、薑片、米酒，大火煮滾。","轉小火加蓋燉煮30分鐘。","放入苦瓜續煮15分鐘，加鹽調味即可。"]},
+  {name:"玉米排骨湯",icon:"🌽",desc:"玉米甜味融入豬骨湯，自然甘甜，老少皆宜的家常湯品。",ingredients:["豬小排 350g","玉米 1根","紅蘿蔔 1根","薑片 4片","鹽 適量","米酒 1匙","水 1200ml"],steps:["排骨汆燙去血水，洗淨備用。","玉米切段，紅蘿蔔切滾刀塊。","鍋中放水、排骨、薑片大火煮滾。","加入玉米和紅蘿蔔，轉中小火燉40分鐘。","加鹽調味即可，喝前可撒少許白胡椒。"]},
+  {name:"絲瓜蛤蜊湯",icon:"🍜",desc:"蛤蜊鮮甜搭配絲瓜，湯頭清澈甘甜，春夏最清爽的湯品。",ingredients:["蛤蜊 300g","絲瓜 1條","薑絲 適量","鹽 少許","米酒 1匙","水 800ml"],steps:["蛤蜊泡鹽水吐沙2小時。","絲瓜削皮切滾刀塊。","鍋中水煮滾，加薑絲和米酒。","放入絲瓜煮3分鐘，再加入蛤蜊。","蛤蜊開口後立即加鹽調味起鍋，不可久煮。"]},
+  {name:"香菇雞湯",icon:"🍄",desc:"雞腿燉香菇，湯濃鮮美，補氣暖身的滋補家常湯。",ingredients:["雞腿 2支","乾香菇 8朵","薑片 5片","枸杞 10粒","米酒 2匙","鹽 適量","水 1000ml"],steps:["乾香菇泡水30分鐘至軟，香菇水留用。","雞腿汆燙去血水，洗淨備用。","鍋中放雞腿、香菇、薑片和所有水（含香菇水）。","大火煮滾後撈去浮沫，轉小火。","加蓋燉煮40分鐘，加枸杞再煮5分鐘，加鹽調味。"]},
+  {name:"大骨蘿蔔湯",icon:"🍲",desc:"白蘿蔔燉至軟透，湯頭清甜，暖身又顧腸胃。",ingredients:["豬大骨 600g","白蘿蔔 1根","薑片 5片","蔥段 2根","米酒 2匙","鹽 適量","水 1500ml"],steps:["大骨冷水入鍋，煮滾汆燙後洗淨備用。","白蘿蔔去皮切大塊。","鍋中加水和大骨、薑片大火煮滾。","撈去浮沫，加米酒轉小火燉1小時。","放入白蘿蔔續燉30分鐘至軟，加鹽調味撒蔥花。"]},
+  {name:"味噌湯",icon:"🍜",desc:"味噌豆腐海帶芽，日式家常暖胃湯，10分鐘快速完成。",ingredients:["味噌 2匙","嫩豆腐 半盒","乾海帶芽 1匙","蔥花 適量","高湯或水 600ml"],steps:["乾海帶芽泡水5分鐘膨脹備用。","嫩豆腐切小丁。","鍋中高湯煮至微滾（不可大滾）。","味噌加少許湯水調開，倒入鍋中攪勻。","放入豆腐和海帶芽，微滾即關火，撒蔥花。"]},
+  {name:"枸杞雞湯",icon:"🍲",desc:"枸杞紅棗雞肉慢燉，甘甜滋補，春天養生首選湯品。",ingredients:["雞腿 2支","枸杞 20粒","紅棗 8顆","黃耆 5片","薑片 4片","米酒 2匙","鹽 適量","水 1000ml"],steps:["雞腿汆燙去血水，洗淨備用。","紅棗和黃耆稍微清洗備用。","鍋中放入所有食材和水。","大火煮滾後撈去浮沫。","轉小火燉煮45分鐘，加鹽調味即可。"]},
+  {name:"紫菜蛋花湯",icon:"🌊",desc:"紫菜鮮味蛋花滑嫩，5分鐘快速上桌的清爽家常湯。",ingredients:["紫菜 適量","雞蛋 2顆","蔥花 適量","鹽 適量","香油 少許","白胡椒 少許","水 700ml"],steps:["紫菜撕成片狀，雞蛋打散備用。","鍋中水煮滾，放入紫菜煮1分鐘。","轉小火，緩緩倒入蛋液，用筷子輕輕攪動。","加鹽和白胡椒調味。","起鍋前撒蔥花，滴少許香油即完成。"]}
+];
+
+const tips=[
+  "💡 四月當季：蘆筍、龍鬚菜、莧菜、茼蒿最新鮮，記得多買！",
+  "💡 小提示：主菜可以提前醃製，隔夜入味更好吃！",
+  "💡 小提示：湯可以前一晚先燉好，隔天加熱更濃郁。",
+  "💡 小提示：蔬菜大火快炒才能保留維生素和清脆口感！",
+  "💡 四月當季：菠菜和空心菜正當時，清炒最能體現甜味。",
+  "💡 小提示：魚肉富含DHA，每週至少吃2次對身體好。",
+  "💡 小提示：煮飯前先把所有食材洗好切好，省時又省力。",
+  "💡 小提示：湯鍋可以多煮一些，明天繼續當便當湯！",
+];
+
+let count=0;
+
+function pick(arr,exclude=[]){
+  const pool=arr.filter(i=>!exclude.includes(i.name));
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function toggleDetail(btn){
+  const detail=btn.nextElementSibling;
+  const isOpen=detail.classList.contains('open');
+  detail.classList.toggle('open',!isOpen);
+  btn.classList.toggle('open',!isOpen);
+  btn.querySelector('.arrow').textContent=isOpen?'▼':'▲';
+  btn.querySelector('.btn-label').textContent=isOpen?'查看料理方式':'收起料理方式';
+}
+
+function makeCard(dish,tagClass,tagLabel,cardClass,idx){
+  const seasonChip=dish.tag!=='全年'?`<span class="season-chip">🌿${dish.tag}</span>`:'';
+  const ingHtml=dish.ingredients.map(i=>`<span class="ingredient-chip">${i}</span>`).join('');
+  const stepsHtml=dish.steps.map(s=>`<li>${s}</li>`).join('');
+  return `<div class="menu-card ${cardClass}" id="mc${idx}" style="transition-delay:${idx*130+60}ms">
+    <div class="card-top">
+      <div class="card-header">
+        <span class="card-emoji">${dish.icon}</span>
+        <div class="card-meta">
+          <div class="card-tag ${tagClass}">${tagLabel}${seasonChip}</div>
+          <div class="card-name">${dish.name}</div>
+        </div>
+      </div>
+      <div class="card-short-desc">${dish.desc}</div>
+    </div>
+    <button class="card-toggle" onclick="toggleDetail(this)">
+      <span class="btn-label">查看料理方式</span>
+      <span class="arrow">▼</span>
+    </button>
+    <div class="card-detail">
+      <div class="detail-section">
+        <div class="detail-title">食材清單</div>
+        <div class="ingredients-list">${ingHtml}</div>
+      </div>
+      <div class="detail-section">
+        <div class="detail-title">料理步驟</div>
+        <ol class="steps-list">${stepsHtml}</ol>
+      </div>
+    </div>
+  </div>`;
+}
+
+function generate(){
+  count++;
+  const d=document.getElementById('diceIcon');
+  d.classList.remove('spin');
+  void d.offsetWidth;
+  d.classList.add('spin');
+  setTimeout(()=>d.classList.remove('spin'),600);
+
+  const main=pick(mainDishes);
+  const veg1=pick(vegDishes);
+  const veg2=pick(vegDishes,[veg1.name]);
+  const soup=pick(soups);
+  const tip=tips[Math.floor(Math.random()*tips.length)];
+
+  document.getElementById('menuArea').innerHTML=`<div class="menu-section">
+    ${makeCard(main,'tag-main','⭐ 今日主菜','card-main',0)}
+    ${makeCard(veg1,'tag-veg','🌿 蔬菜一','card-veg',1)}
+    ${makeCard(veg2,'tag-veg','🌿 蔬菜二','card-veg',2)}
+    ${makeCard(soup,'tag-soup','💧 今日湯品','card-soup',3)}
+  </div>`;
+
+  requestAnimationFrame(()=>{
+    [0,1,2,3].forEach(i=>{
+      const el=document.getElementById('mc'+i);
+      if(el) requestAnimationFrame(()=>el.classList.add('visible'));
+    });
+  });
+
+  const tb=document.getElementById('tipBox');
+  tb.textContent=tip;
+  tb.classList.remove('visible');
+  void tb.offsetWidth;
+  tb.style.transition='opacity 0.5s ease 0.7s';
+  setTimeout(()=>tb.classList.add('visible'),50);
+
+  document.getElementById('countNum').textContent=count;
+  document.getElementById('counter').classList.add('visible');
+}
+</script>
+</body>
+</html>
